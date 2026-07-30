@@ -1,0 +1,64 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log
+logs/
+
+# Runtime data
+data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment files (contains secrets)
+.env
+
+# Archives
+*.tar.gz
+*.zip
+
+# 演示文档、截图与本地分析产物（公开仓库不发布）
+*.pptx
+*.docx
+screenshots/
+.wpp_backup/
+cross_file_findings.json
+
+# 医疗与设备运行资料（即使目录结构变化也不发布）
+hospital_memory*.json
+device_credentials.json
+users.json

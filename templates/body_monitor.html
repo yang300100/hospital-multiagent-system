@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="monitor.title">心脏疾病患者身体跟踪监控</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="/static/css/body_monitor.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/unified_theme.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+</head>
+<body>
+    <script src="/static/js/page_shell.js"></script>
+    <div class="main-container">
+        <div class="container monitor-container">
+            <!-- 顶部导航与标题 -->
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                <h1 style="margin:0;color:#e53e3e;"><i class="fas fa-heartbeat"></i> <span data-i18n="monitor.title">心脏疾病患者身体跟踪监控</span></h1>
+                <div class="nav-links" style="display:flex;gap:12px;align-items:center;">
+                    <a href="/" class="nav-link" style="color:#4299e1;text-decoration:none;font-weight:500;"><i class="fas fa-home"></i> <span data-i18n="common.backToHome">返回首页</span></a>
+                    <a href="/patients" class="nav-link" style="color:#4299e1;text-decoration:none;font-weight:500;"><i class="fas fa-user-injured"></i> 患者中心</a>
+                    <button onclick="I18N.toggle()" style="background:none;border:none;cursor:pointer;color:#718096;font-size:13px;"><i class="fas fa-globe"></i> <span data-i18n="common.switchLang">English</span></button>
+                </div>
+            </div>
+
+            <!-- 控制栏 -->
+            <div class="monitor-controls">
+                <div class="control-group">
+                    <label><i class="fas fa-user"></i> <span data-i18n="monitor.selectPatient">选择患者</span></label>
+                    <select id="patientSelect">
+                        <option value="">-- 请选择患者 --</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label><i class="fas fa-microchip"></i> <span data-i18n="monitor.selectDevice">选择设备</span></label>
+                    <select id="deviceSelect" onchange="onDeviceSelectChange()">
+                        <option value="">-- 默认模拟器 --</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label><i class="fas fa-heart"></i> <span data-i18n="monitor.selectCondition">模拟病情</span></label>
+                    <select id="conditionSelect">
+                        <option value="">加载中...</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <button id="btnStart" class="btn btn-danger" onclick="startMonitoring()">
+                        <i class="fas fa-play"></i> <span data-i18n="monitor.startMonitoring">开始监护</span>
+                    </button>
+                    <button id="btnStop" class="btn btn-secondary" onclick="stopMonitoring()" disabled>
+                        <i class="fas fa-stop"></i> <span data-i18n="monitor.stopMonitoring">停止监护</span>
+                    </button>
+                </div>
+                <div class="control-group">
+                    <button id="btnAnalyze" class="btn btn-primary" onclick="analyzeTrends()" disabled>
+                        <i class="fas fa-brain"></i> <span data-i18n="monitor.trendAnalysis">LLM 趋势分析</span>
+                    </button>
+                    <button id="btnReport" class="btn btn-primary" onclick="generateReport()" disabled>
+                        <i class="fas fa-file-medical-alt"></i> <span data-i18n="monitor.generateReport">生成监护报告</span>
+                    </button>
+                </div>
+                <div class="control-group connection-status">
+                    <span id="connectionBadge" class="badge badge-disconnected">
+                        <i class="fas fa-circle"></i> <span data-i18n="monitor.disconnected">未连接</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- 设备管理面板 -->
+            <div class="device-panel" style="margin-bottom:16px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:8px;padding:16px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="toggleDevicePanel()">
+                    <h3 style="margin:0;font-size:15px;color:#4a5568;">
+                        <i class="fas fa-microchip"></i> <span data-i18n="monitor.deviceManagement">设备管理</span>
+                        <span id="deviceCount" style="font-size:12px;color:#a0aec0;">(0 台设备)</span>
+                        <span id="selectedDeviceBadge" style="display:none;font-size:12px;background:#ebf8ff;color:#2b6cb0;padding:2px 8px;border-radius:4px;margin-left:6px;">
+                            <i class="fas fa-check-circle"></i> 已选择: <span id="selectedDeviceName"></span>
+                        </span>
+                    </h3>
+                    <div style="display:flex;gap:8px;">
+                        <button id="btnDeviceConnect" class="btn btn-primary" style="font-size:11px;padding:4px 10px;display:none;" onclick="event.stopPropagation();connectSelectedDevice()">
+                            <i class="fas fa-plug"></i> 连接
+                        </button>
+                        <button id="btnDeviceStart" class="btn btn-primary" style="font-size:11px;padding:4px 10px;display:none;" onclick="event.stopPropagation();startSelectedDevice()">
+                            <i class="fas fa-play"></i> 启动
+                        </button>
+                        <button id="btnDeviceStop" class="btn btn-secondary" style="font-size:11px;padding:4px 10px;display:none;" onclick="event.stopPropagation();stopSelectedDevice()">
+                            <i class="fas fa-stop"></i> 停止
+                        </button>
+                        <button id="btnDeviceDisconnect" class="btn btn-secondary" style="font-size:11px;padding:4px 10px;display:none;" onclick="event.stopPropagation();disconnectSelectedDevice()">
+                            <i class="fas fa-unlink"></i> 断开
+                        </button>
+                        <button id="btnAddDevice" class="btn btn-primary" style="font-size:12px;padding:6px 14px;" onclick="event.stopPropagation();showRegisterDeviceForm();">
+                            <i class="fas fa-plus"></i> 注册外部设备
+                        </button>
+                    </div>
+                </div>
+                <div id="devicePanelBody" style="display:block;margin-top:12px;">
+                    <div id="deviceList" class="device-list" style="display:flex;flex-wrap:wrap;gap:10px;">
+                        <p class="placeholder" style="color:#a0aec0;font-size:13px;">暂无设备，点击"注册外部设备"添加</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 注册外部设备弹窗 -->
+            <div id="registerDeviceModal" class="modal" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);z-index:1000;align-items:center;justify-content:center;">
+                <div class="modal-content" style="background:#fff;border-radius:12px;padding:24px;max-width:500px;width:90%;max-height:90vh;overflow-y:auto;position:relative;">
+                    <button onclick="closeModal('registerDeviceModal')" style="position:absolute;top:12px;right:16px;background:none;border:none;font-size:20px;cursor:pointer;color:#a0aec0;">&times;</button>
+                    <h3 style="margin-top:0;color:#2d3748;"><i class="fas fa-plug"></i> 注册外部设备</h3>
+                    <form id="registerDeviceForm" onsubmit="registerExternalDevice(event)" style="display:flex;flex-direction:column;gap:12px;">
+                        <div>
+                            <label style="font-weight:600;font-size:13px;color:#4a5568;">设备类型 <span style="color:red;">*</span></label>
+                            <select id="regDeviceType" required style="width:100%;padding:8px;border:1px solid #e2e8f0;border-radius:6px;">
+                                <option value="">-- 选择设备类型 --</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-weight:600;font-size:13px;color:#4a5568;">设备名称 <span style="color:red;">*</span></label>
+                            <input id="regDeviceName" type="text" required placeholder="如: 迈瑞 BeneHeart R12 - ICU" style="width:100%;padding:8px;border:1px solid #e2e8f0;border-radius:6px;">
+                        </div>
+                        <div>
+                            <label style="font-weight:600;font-size:13px;color:#4a5568;">患者ID</label>
+                            <input id="regPatientId" type="text" placeholder="请选择或填写已注册患者档案号" style="width:100%;padding:8px;border:1px solid #e2e8f0;border-radius:6px;">
+                        </div>
+                        <div>
+                            <label style="font-weight:600;font-size:13px;color:#4a5568;">制造商</label>
+                            <input id="regManufacturer" type="text" placeholder="如: 迈瑞医疗" style="width:100%;padding:8px;border:1px solid #e2e8f0;border-radius:6px;">
+                        </div>
+                        <div>
+                            <label style="font-weight:600;font-size:13px;color:#4a5568;">型号</label>
+                            <input id="regModel" type="text" placeholder="如: BeneHeart R12" style="width:100%;padding:8px;border:1px solid #e2e8f0;border-radius:6px;">
+                        </div>
+                        <div>
+                            <label style="font-weight:600;font-size:13px;color:#4a5568;">连接方式</label>
+                            <select id="regConnectionType" style="width:100%;padding:8px;border:1px solid #e2e8f0;border-radius:6px;">
+                                <option value="rest">REST API (HTTP 推送)</option>
+                                <option value="socketio">Socket.IO (长连接推送)</option>
+                            </select>
+                        </div>
+                        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;">
+                            <button type="button" class="btn btn-secondary" onclick="closeModal('registerDeviceModal')">取消</button>
+                            <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> 注册</button>
+                        </div>
+                    </form>
+                    <!-- 注册结果展示区 -->
+                    <div id="registerResult" style="display:none;margin-top:16px;padding:12px;background:#f0fff4;border:1px solid #c6f6d5;border-radius:8px;">
+                        <h4 style="margin:0 0 8px 0;color:#276749;"><i class="fas fa-check-circle"></i> 设备注册成功!</h4>
+                        <p style="margin:4px 0;font-size:13px;">设备ID: <strong id="resultDeviceId"></strong></p>
+                        <div style="margin:4px 0;font-size:13px;display:flex;align-items:center;gap:8px;">
+                            <span>API Key:</span>
+                            <code id="resultApiKey" style="background:#e2e8f0;padding:2px 6px;border-radius:3px;word-break:break-all;font-size:11px;"></code>
+                            <button onclick="copyApiKey()" style="background:#4299e1;color:#fff;border:none;border-radius:4px;padding:2px 8px;cursor:pointer;font-size:11px;"><i class="fas fa-copy"></i> 复制</button>
+                        </div>
+                        <p style="margin:4px 0;color:#c53030;font-size:12px;font-weight:600;"><i class="fas fa-exclamation-triangle"></i> 请立即保存 API Key — 关闭弹窗后无法再次查看!</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 主内容区：双栏布局 -->
+            <div class="monitor-grid">
+                <!-- 左栏：实时图表 -->
+                <div class="monitor-left">
+                    <div class="chart-card">
+                        <h3><i class="fas fa-heartbeat" style="color:#e53e3e;"></i> <span data-i18n="monitor.heartRate">心率</span> (HR)</h3>
+                        <div class="chart-wrapper"><canvas id="chartHR"></canvas></div>
+                    </div>
+                    <div class="chart-card">
+                        <h3><i class="fas fa-lungs" style="color:#4299e1;"></i> <span data-i18n="monitor.spo2">血氧饱和度</span> (SpO₂)</h3>
+                        <div class="chart-wrapper"><canvas id="chartSpO2"></canvas></div>
+                    </div>
+                    <div class="chart-card">
+                        <h3><i class="fas fa-tint" style="color:#ed8936;"></i> <span data-i18n="monitor.bloodPressure">血压</span> (BP)</h3>
+                        <div class="chart-wrapper"><canvas id="chartBP"></canvas></div>
+                    </div>
+                    <div class="chart-card">
+                        <h3><i class="fas fa-thermometer-half" style="color:#ecc94b;"></i> <span data-i18n="monitor.temperature">体温</span> (Temp)</h3>
+                        <div class="chart-wrapper"><canvas id="chartTemp"></canvas></div>
+                    </div>
+                    <div class="chart-card" style="border-color:rgba(72,187,120,0.3);">
+                        <h3><i class="fas fa-wave-square" style="color:#48bb78;"></i> <span data-i18n="monitor.ecg">心电波形</span> (ECG)</h3>
+                        <div class="chart-wrapper" style="height:250px;"><canvas id="chartECG"></canvas></div>
+                    </div>
+                </div>
+
+                <!-- 右栏：告警与分析 -->
+                <div class="monitor-right">
+                    <!-- 患者信息卡片 -->
+                    <div class="info-card" id="patientInfoCard">
+                        <h3><i class="fas fa-id-card"></i> <span data-i18n="nav.profile">患者信息</span></h3>
+                        <div id="patientInfo">
+                            <p class="placeholder" data-i18n="monitor.noPatients">请选择患者并开始监护</p>
+                        </div>
+                    </div>
+
+                    <!-- 告警面板 -->
+                    <div class="alert-panel">
+                        <h3>
+                            <i class="fas fa-exclamation-triangle"></i> <span data-i18n="monitor.alerts">实时告警</span>
+                            <span id="alertCount" class="badge badge-info">0</span>
+                        </h3>
+                        <div id="alertList" class="alert-list">
+                            <p class="placeholder" data-i18n="monitor.noAlerts">暂无告警</p>
+                        </div>
+                    </div>
+
+                    <!-- 趋势分析面板 -->
+                    <div class="analysis-panel" id="analysisPanel" style="display:none;">
+                        <h3><i class="fas fa-chart-line"></i> <span data-i18n="monitor.trendAnalysis">LLM 趋势分析</span></h3>
+                        <div id="analysisContent"></div>
+                    </div>
+
+                    <!-- 监护报告面板 -->
+                    <div class="analysis-panel" id="reportPanel" style="display:none;">
+                        <h3><i class="fas fa-file-medical-alt"></i> <span data-i18n="monitor.reportResult">监护报告</span></h3>
+                        <div id="reportContent"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/i18n.js"></script>
+    <script src="/static/js/body_monitor.js"></script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="profile.title">个人健康档案 - 私人医生</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/unified_theme.css">
+    <script src="/static/js/i18n.js"></script>
+    <style>
+        .profile-section { margin-top: 20px; padding: 15px; background: rgba(255,255,255,0.9); border-radius: 8px; }
+        .profile-section h3 { margin-top: 0; color: #2d3748; border-bottom: 2px solid #e5e5e5; padding-bottom: 8px; }
+        .info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+        .info-item { padding: 10px; background: #f7fafc; border-radius: 6px; }
+        .info-item label { display: block; font-size: 0.85em; color: #718096; margin-bottom: 4px; }
+        .info-item span { font-weight: 500; color: #2d3748; }
+        .record-list { list-style: none; padding: 0; margin: 0; }
+        .record-list li { padding: 12px; border-bottom: 1px solid #edf2f7; }
+        .record-list li:last-child { border-bottom: none; }
+        .record-date { font-size: 0.85em; color: #718096; }
+        .record-type { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.8em; margin-right: 8px; }
+        .record-type.diagnosis { background: #f0fff4; color: #22543d; }
+        .record-type.prescription { background: #fff5f5; color: #742a2a; }
+        .btn-export { background: #48bb78; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .btn-export:hover { background: #38a169; }
+        .search-box { display: flex; gap: 10px; margin-bottom: 20px; align-items: center; }
+        .search-box input { flex: 1; padding: 10px; border: 1px solid #e5e5e5; border-radius: 8px; font-size: 15px; }
+        .search-box button { background: #4299e1; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <script src="/static/js/page_shell.js"></script>
+    <div class="main-container">
+        <div class="container">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                <h1 style="margin:0;"><i class="fas fa-id-card"></i> <span data-i18n="profile.title">个人健康档案</span></h1>
+                <div style="display:flex;gap:10px;align-items:center;">
+                    <button onclick="I18N.toggle()" style="background:none;border:none;cursor:pointer;color:#718096;font-size:13px;"><i class="fas fa-globe"></i> <span data-i18n="common.switchLang">English</span></button>
+                    <a href="/" style="color:#4299e1;text-decoration:none;font-weight:500;"><i class="fas fa-arrow-left"></i> <span data-i18n="common.backToHome">返回首页</span></a>
+                </div>
+            </div>
+
+            <div class="search-box" style="margin-top:20px;">
+                <input type="text" id="patientIdInput" data-i18n-placeholder="profile.enterPatientId" placeholder="输入患者ID查询档案..." value="{{ patient_id }}">
+                <button onclick="loadProfile()" data-i18n="common.search">查询</button>
+            </div>
+
+            <div id="profileContent">
+                <p style="color:#718096;text-align:center;padding:40px 0;"><i class="fas fa-search"></i> <span data-i18n="profile.searchPrompt">请输入患者ID以查看健康档案</span></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function loadProfile() {
+            const patientId = document.getElementById('patientIdInput').value.trim();
+            if (!patientId) { alert('请输入患者ID'); return; }
+
+            const content = document.getElementById('profileContent');
+            content.innerHTML = '<p style="text-align:center;padding:40px 0;color:#718096;"><i class="fas fa-spinner fa-spin"></i> 加载中...</p>';
+
+            try {
+                const resp = await fetch(`/api/patient/${encodeURIComponent(patientId)}/profile`);
+                const data = await resp.json();
+                if (data.status === 'success') {
+                    renderProfile(data);
+                } else {
+                    content.innerHTML = `<p style="text-align:center;padding:40px 0;color:#e53e3e;">${data.message || '加载失败'}</p>`;
+                }
+            } catch (e) {
+                content.innerHTML = `<p style="text-align:center;padding:40px 0;color:#e53e3e;">加载出错: ${e.message}</p>`;
+            }
+        }
+
+        function renderProfile(data) {
+            const info = data.info || {};
+            const diagnoses = data.diagnoses || [];
+            const prescriptions = data.prescriptions || [];
+            const summaries = data.long_term_summaries || [];
+
+            let html = '';
+
+            // 基本信息
+            html += `<div class="profile-section">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <h3><i class="fas fa-user-circle"></i> 基本信息</h3>
+                    <button class="btn-export" onclick="exportRecord('${data.patient_id}')">
+                        <i class="fas fa-download"></i> 导出病历
+                    </button>
+                </div>
+                <div class="info-grid">
+                    <div class="info-item"><label>患者ID</label><span>${data.patient_id}</span></div>
+                    <div class="info-item"><label>姓名</label><span>${info.name || '未知'}</span></div>
+                    <div class="info-item"><label>年龄</label><span>${info.age || '未知'}</span></div>
+                    <div class="info-item"><label>电话</label><span>${info.phone || '未知'}</span></div>
+                    <div class="info-item"><label>来源</label><span>${info.source || '未知'}</span></div>
+                    <div class="info-item"><label>创建时间</label><span>${info.created_utc ? info.created_utc.split('T')[0] : '未知'}</span></div>
+                </div>
+            </div>`;
+
+            // 诊断记录
+            if (diagnoses.length > 0) {
+                html += `<div class="profile-section"><h3><i class="fas fa-stethoscope"></i> 诊断记录 (${diagnoses.length})</h3><ul class="record-list">`;
+                diagnoses.slice().reverse().forEach(d => {
+                    const meta = d.metadata || {};
+                    const diagData = d.data || {};
+                    html += `<li>
+                        <span class="record-type diagnosis">诊断</span>
+                        <span class="record-date">${meta.timestamp_utc ? meta.timestamp_utc.split('T')[0] : '未知日期'}</span>
+                        <div style="margin-top:6px;">${JSON.stringify(diagData).substring(0, 200)}...</div>
+                    </li>`;
+                });
+                html += '</ul></div>';
+            }
+
+            // 处方记录
+            if (prescriptions.length > 0) {
+                html += `<div class="profile-section"><h3><i class="fas fa-prescription-bottle-alt"></i> 处方记录 (${prescriptions.length})</h3><ul class="record-list">`;
+                prescriptions.slice().reverse().forEach(p => {
+                    const meta = p.metadata || {};
+                    const presData = p.data || {};
+                    const meds = presData.medications || [];
+                    html += `<li>
+                        <span class="record-type prescription">处方</span>
+                        <span class="record-date">${meta.timestamp_utc ? meta.timestamp_utc.split('T')[0] : '未知日期'}</span>
+                        <div style="margin-top:6px;">
+                            ${meds.map(m => `<span style="display:inline-block;background:#fff5f5;padding:4px 8px;border-radius:4px;margin:2px;font-size:0.9em;">${m.name || '未知药物'} ${m.dosage || ''}</span>`).join(' ')}
+                        </div>
+                    </li>`;
+                });
+                html += '</ul></div>';
+            }
+
+            // 长期记忆摘要
+            if (summaries.length > 0) {
+                html += `<div class="profile-section"><h3><i class="fas fa-brain"></i> 健康摘要</h3>`;
+                summaries.forEach(s => {
+                    const summary = s.summary || {};
+                    html += `<div style="padding:12px;background:#f7fafc;border-radius:6px;margin-bottom:10px;">
+                        <div style="font-size:0.85em;color:#718096;margin-bottom:8px;">摘要时间: ${summary.summary_date_utc ? summary.summary_date_utc.split('T')[0] : '未知'}</div>
+                        <p><strong>主要诊断:</strong> ${(summary.key_diagnoses || []).join(', ') || '无'}</p>
+                        <p><strong>重要症状:</strong> ${(summary.significant_symptoms || []).join(', ') || '无'}</p>
+                        <p><strong>用药总结:</strong> ${summary.medication_summary || '无'}</p>
+                        <p><strong>状态趋势:</strong> ${summary.overall_status_trend || '无'}</p>
+                    </div>`;
+                });
+                html += '</div>';
+            }
+
+            if (diagnoses.length === 0 && prescriptions.length === 0 && summaries.length === 0) {
+                html += `<div class="profile-section" style="text-align:center;padding:40px 0;color:#718096;">
+                    <i class="fas fa-folder-open" style="font-size:48px;margin-bottom:15px;display:block;"></i>
+                    暂无医疗记录
+                </div>`;
+            }
+
+            document.getElementById('profileContent').innerHTML = html;
+        }
+
+        function exportRecord(patientId) {
+            if (!patientId) return;
+            window.open(`/api/patient/${encodeURIComponent(patientId)}/export?format=txt`, '_blank');
+        }
+
+        // 如果 URL 中有 patient_id 参数，自动加载
+        if (document.getElementById('patientIdInput').value) {
+            loadProfile();
+        }
+    </script>
+</body>
+</html>

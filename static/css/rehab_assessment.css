@@ -1,0 +1,238 @@
+/* 康复评定 3D 室专属样式 */
+* { box-sizing: border-box; }
+body { margin: 0; padding: 0; background: #0a0a1a; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #e2e8f0; }
+
+.rehab-container { display: flex; flex-direction: column; height: 100vh; position: relative; }
+
+/* ---- 顶部栏 ---- */
+.rehab-topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 20px; background: rgba(10,10,30,0.95);
+    border-bottom: 1px solid rgba(255,255,255,0.1); z-index: 100;
+}
+.rehab-topbar h1 { margin: 0; font-size: 18px; color: #805ad5; }
+.topbar-controls { display: flex; align-items: center; gap: 12px; }
+.topbar-select { padding: 6px 12px; border-radius: 6px; background: #2d3748; color: #e2e8f0; border: 1px solid #4a5568; font-size: 13px; }
+.topbar-btn { padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; background: #805ad5; color: #fff; }
+.topbar-btn:hover { background: #6b46c1; }
+.topbar-btn.recording { background: #e53e3e; }
+.topbar-link { color: #a0aec0; text-decoration: none; font-size: 13px; }
+.topbar-link:hover { color: #e2e8f0; }
+.status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.status-on { background: #48bb78; box-shadow: 0 0 8px #48bb78; }
+.status-off { background: #718096; }
+
+/* ---- Three.js 画布 ---- */
+.rehab-main { flex: 1; position: relative; overflow: hidden; }
+#threeCanvas { display: block; width: 100%; height: 100%; }
+
+.webcam-hidden { position: absolute; top: 8px; right: 320px; width: 160px; height: 120px; border-radius: 8px; border: 1px solid #805ad5; object-fit: cover; z-index: 10; display: none; }
+.webcam-hidden.active { display: block; }
+
+/* ---- 加载覆盖层 ---- */
+.loading-overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(10,10,30,0.9); z-index: 200;
+}
+.loading-content { text-align: center; color: #a0aec0; }
+.loading-content i { color: #805ad5; margin-bottom: 16px; }
+
+/* ---- 侧边面板 ---- */
+.side-panel {
+    position: absolute; top: 52px; bottom: 0; width: 280px;
+    background: rgba(15,15,40,0.92); overflow-y: auto; z-index: 50;
+    border-left: 1px solid rgba(255,255,255,0.08);
+    padding: 12px; display: flex; flex-direction: column; gap: 12px;
+}
+.left-panel { left: 0; border-left: none; border-right: 1px solid rgba(255,255,255,0.08); }
+.right-panel { right: 0; }
+
+.panel-section {
+    background: rgba(255,255,255,0.04); border-radius: 8px;
+    padding: 12px; border: 1px solid rgba(255,255,255,0.06);
+}
+.panel-section h3 { margin: 0 0 8px 0; font-size: 12px; color: #a0aec0; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px; }
+
+/* 关节选择网格 */
+.joint-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.joint-btn {
+    padding: 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); color: #a0aec0;
+    cursor: pointer; font-size: 12px; transition: all 0.2s;
+}
+.joint-btn:hover { background: rgba(128,90,213,0.3); color: #e2e8f0; }
+.joint-btn.active { background: #805ad5; color: #fff; border-color: #805ad5; }
+
+.plane-selector { margin-top: 8px; display: flex; align-items: center; gap: 8px; }
+.plane-selector label { font-size: 11px; color: #718096; }
+.plane-selector select { padding: 4px 8px; border-radius: 4px; background: #2d3748; color: #e2e8f0; border: 1px solid #4a5568; font-size: 12px; }
+
+/* ROM 显示 */
+.rom-display { text-align: center; margin: 8px 0; }
+.rom-angle { font-size: 48px; font-weight: 700; color: #805ad5; line-height: 1.1; }
+.rom-label { font-size: 12px; color: #718096; }
+.rom-range { display: flex; justify-content: space-around; font-size: 12px; color: #a0aec0; margin: 8px 0; }
+
+/* 按钮 */
+.btn-group { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.action-btn {
+    padding: 6px 12px; border-radius: 6px; border: none; cursor: pointer; font-size: 12px;
+    font-weight: 600; transition: all 0.2s; flex: 1; min-width: 80px; text-align: center;
+}
+.action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.action-btn.primary { background: #805ad5; color: #fff; }
+.action-btn.primary:hover:not(:disabled) { background: #6b46c1; }
+.action-btn.secondary { background: #4a5568; color: #e2e8f0; }
+.action-btn.secondary:hover:not(:disabled) { background: #718096; }
+
+/* 结果区域 */
+.placeholder-text { color: #718096; font-size: 12px; text-align: center; padding: 16px; font-style: italic; }
+
+.measurement-item { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 12px; }
+.measurement-item .angle-value { font-weight: 700; color: #805ad5; font-size: 16px; }
+
+.symmetry-item { text-align: center; padding: 8px; }
+.symmetry-value { font-size: 24px; font-weight: 700; }
+.symmetry-value.good { color: #48bb78; }
+.symmetry-value.warn { color: #ed8936; }
+.symmetry-value.bad { color: #e53e3e; }
+
+/* LLM 结果 */
+.llm-result { margin-top: 8px; max-height: 200px; overflow-y: auto; font-size: 12px; }
+.llm-result .result-card { background: rgba(255,255,255,0.04); border-radius: 6px; padding: 10px; margin-bottom: 8px; }
+.llm-result .result-card h4 { margin: 0 0 4px 0; font-size: 13px; color: #805ad5; }
+.llm-result .result-card p { margin: 2px 0; font-size: 12px; color: #a0aec0; }
+.llm-result .severity-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+.llm-result .severity-tag.normal { background: #48bb78; color: #fff; }
+.llm-result .severity-tag.mild { background: #4299e1; color: #fff; }
+.llm-result .severity-tag.moderate { background: #ed8936; color: #fff; }
+.llm-result .severity-tag.severe { background: #e53e3e; color: #fff; }
+
+/* ---- 姿态告警 Feed (Feature 1+2) ---- */
+.alert-feed { max-height: 180px; overflow-y: auto; }
+.alert-feed::-webkit-scrollbar { width: 3px; }
+.alert-feed::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 2px; }
+
+.alert-item {
+    padding: 6px 8px; margin-bottom: 4px; border-radius: 4px; font-size: 11px;
+    border-left: 3px solid; background: rgba(255,255,255,0.03);
+    animation: alertSlideIn 0.3s ease-out;
+}
+.alert-item.info    { border-color: #4299e1; }
+.alert-item.warning { border-color: #ed8936; }
+.alert-item.critical { border-color: #e53e3e; background: rgba(229,62,62,0.1); }
+.alert-item .alert-type { font-weight: 700; display: block; }
+.alert-item .alert-msg  { color: #a0aec0; margin-top: 2px; }
+.alert-item .alert-time { color: #718096; font-size: 10px; margin-top: 2px; }
+
+@keyframes alertSlideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+
+.badge { display: inline-block; padding: 1px 6px; border-radius: 8px; font-size: 11px; font-weight: 700; background: #e53e3e; color: #fff; margin-left: 4px; }
+
+/* ---- 运动指导面板 (Feature 3) ---- */
+.exercise-progress-bar {
+    height: 10px; background: rgba(255,255,255,0.08); border-radius: 5px;
+    overflow: hidden; margin: 8px 0;
+}
+.exercise-progress-fill {
+    height: 100%; background: linear-gradient(90deg, #48bb78, #805ad5);
+    border-radius: 5px; transition: width 0.3s ease;
+}
+.exercise-stats {
+    display: flex; justify-content: space-between; font-size: 12px; color: #a0aec0;
+}
+.exercise-stats strong { color: #e2e8f0; font-size: 16px; }
+.exercise-cue {
+    margin-top: 6px; padding: 6px 10px; border-radius: 4px; font-size: 12px;
+    background: rgba(128,90,213,0.15); color: #c4b5fd; min-height: 20px;
+}
+.exercise-cue.good { background: rgba(72,187,120,0.15); color: #48bb78; }
+.exercise-cue.warn { background: rgba(237,137,54,0.15); color: #ed8936; }
+
+/* ---- 多人选择器 (Feature 4) ---- */
+.person-btn {
+    display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px;
+    margin-bottom: 4px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.04); color: #a0aec0; cursor: pointer;
+    font-size: 12px; transition: all 0.2s;
+}
+.person-btn:hover { background: rgba(128,90,213,0.2); color: #e2e8f0; }
+.person-btn.selected { background: rgba(128,90,213,0.3); border-color: #805ad5; color: #e2e8f0; }
+.person-color-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+/* ---- 跌倒覆盖层 (Feature 2) ---- */
+.fall-overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(229,62,62,0.3); z-index: 300;
+    animation: fallPulse 1s ease-in-out infinite;
+}
+@keyframes fallPulse {
+    0%, 100% { background: rgba(229,62,62,0.3); }
+    50%      { background: rgba(229,62,62,0.5); }
+}
+.fall-alert-box {
+    background: rgba(15,15,40,0.95); border: 2px solid #e53e3e; border-radius: 12px;
+    padding: 24px 36px; text-align: center; animation: fallBounce 0.5s ease-out;
+}
+@keyframes fallBounce {
+    0%   { transform: scale(0.8); opacity: 0; }
+    50%  { transform: scale(1.05); }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+/* ---- 多人骨骼颜色变体 ---- */
+.skeleton-person-0 { --skel-color: #ff6b6b; }
+.skeleton-person-1 { --skel-color: #48dbfb; }
+.skeleton-person-2 { --skel-color: #feca57; }
+.skeleton-person-3 { --skel-color: #ff9ff3; }
+.skeleton-person-4 { --skel-color: #54a0ff; }
+.skeleton-person-5 { --skel-color: #5f27cd; }
+
+/* 响应式 */
+@media (max-width: 1200px) {
+    .side-panel { width: 240px; }
+}
+@media (max-width: 900px) {
+    .side-panel { width: 100%; position: relative; top: 0; max-height: 300px; }
+    .rehab-main { height: 50vh; }
+}
+
+/* ---- Feature 5: 外骨骼校准面板 ---- */
+.calibration-panel { padding: 8px; background: rgba(13,13,45,0.6); border-radius: 6px; min-height: 60px; border: 1px solid rgba(128,90,213,0.2); }
+.calibration-panel .placeholder-text { color: #718096; font-size: 11px; text-align: center; padding: 10px 0; }
+
+/* ---- Feature 6: ADL 评估表单 ---- */
+.adl-form { padding: 8px; }
+.adl-form select { margin-bottom: 6px; }
+
+/* ---- Feature 7: 趋势分析 ---- */
+#trendChartContainer { padding: 8px; }
+.prediction-band { background: rgba(128,90,213,0.08); border: 1px dashed rgba(128,90,213,0.3); border-radius: 4px; padding: 4px; margin-top: 4px; }
+
+/* ---- Feature 8: 步态相位指示器 ---- */
+.gait-phase-indicator { display: flex; align-items: center; justify-content: center; padding: 12px; }
+.gait-phase-badge { padding: 6px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+.gait-phase-badge.stance { background: rgba(72,187,120,0.2); color: #48bb78; border: 1px solid #48bb78; }
+.gait-phase-badge.swing { background: rgba(66,153,225,0.2); color: #4299e1; border: 1px solid #4299e1; }
+.gait-phase-badge.double_support { background: rgba(237,137,54,0.2); color: #ed8936; border: 1px solid #ed8936; }
+.gait-phase-badge.unknown { background: rgba(160,174,192,0.15); color: #718096; border: 1px solid #4a5568; }
+
+/* ---- Feature 9: 导出按钮 ---- */
+#exportButtons .btn-group { gap: 6px; }
+#exportButtons .action-btn { font-size: 11px; padding: 6px 10px; }
+
+/* ---- 骨骼跟踪指示器 ---- */
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+.tracking-indicator { animation: pulse 1.5s infinite; }
+.tracking-indicator i { animation: pulse 1.5s infinite; }
+
+/* ---- 打印样式 (PDF 导出) ---- */
+@media print {
+    body { background: white !important; color: black !important; }
+    .side-panel, .rehab-topbar, .webcam-panel { display: none !important; }
+    .rehab-main { height: auto !important; width: 100% !important; }
+    #threeCanvas { border: 1px solid #ccc; }
+}
+
+/* 滚动条 */
+.side-panel::-webkit-scrollbar { width: 4px; }
+.side-panel::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 2px; }

@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="lobby.title">医生视频工作台 - 私人医生</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/unified_theme.css">
+    <style>
+        .lobby-container { max-width: 1100px; margin: 0 auto; }
+        .lobby-header {
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 12px; margin-bottom: 24px;
+        }
+        .lobby-title { font-size: 1.5em; color: #1a202c; margin: 0; }
+        .lobby-subtitle { color: #718096; font-size: 0.9em; }
+
+        /* 状态统计卡片 */
+        .lobby-stats {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 12px; margin-bottom: 24px;
+        }
+        .lobby-stat-card {
+            padding: 18px 20px; background: rgba(255,255,255,0.95);
+            border-radius: 10px; display: flex; align-items: center; gap: 14px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        .lobby-stat-icon {
+            width: 48px; height: 48px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center; font-size: 22px;
+        }
+        .lobby-stat-num { font-size: 28px; font-weight: 700; color: #1a202c; line-height: 1; }
+        .lobby-stat-label { font-size: 0.82em; color: #718096; margin-top: 2px; }
+
+        /* 患者卡片 */
+        .patient-list { display: flex; flex-direction: column; gap: 14px; }
+        .patient-card {
+            display: flex; align-items: center; gap: 18px;
+            padding: 20px 24px; background: rgba(255,255,255,0.95);
+            border-radius: 12px; border: 1px solid #e2e8f0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            transition: all 0.2s;
+        }
+        .patient-card:hover { border-color: #4299e1; box-shadow: 0 4px 16px rgba(66,153,225,0.1); }
+        .patient-card.urgent { border-left: 4px solid #e53e3e; }
+
+        .patient-avatar {
+            width: 52px; height: 52px; border-radius: 50%;
+            background: #ebf8ff; color: #4299e1;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; font-weight: 700; flex-shrink: 0;
+        }
+        .patient-info { flex: 1; min-width: 0; }
+        .patient-name { font-size: 1.05em; font-weight: 600; color: #2d3748; margin-bottom: 2px; }
+        .patient-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.85em; color: #718096; }
+        .patient-meta i { margin-right: 4px; color: #a0aec0; }
+        .patient-symptoms {
+            display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
+        }
+        .symptom-tag {
+            display: inline-block; padding: 2px 10px; background: #edf2f7;
+            border-radius: 12px; font-size: 0.78em; color: #4a5568;
+        }
+        .waiting-badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 4px 10px; border-radius: 14px;
+            font-size: 0.78em; font-weight: 600;
+        }
+        .waiting-badge.short { background: #c6f6d5; color: #22543d; }
+        .waiting-badge.medium { background: #fefcbf; color: #744210; }
+        .waiting-badge.long { background: #fed7d7; color: #9b2c2c; }
+
+        .join-btn {
+            padding: 12px 24px; background: #4299e1; color: #fff;
+            border: none; border-radius: 10px; font-size: 0.95em; font-weight: 600;
+            cursor: pointer; transition: all 0.2s; white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .join-btn:hover { background: #2b6cb0; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(66,153,225,0.3); }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: #a0aec0; }
+        .empty-state i { font-size: 56px; margin-bottom: 16px; color: #cbd5e0; }
+        .empty-state h3 { color: #718096; margin: 0 0 8px; }
+
+        /* 活跃问诊列表 */
+        .section-title {
+            font-size: 1.1em; font-weight: 600; color: #2d3748;
+            margin: 28px 0 14px; display: flex; align-items: center; gap: 8px;
+        }
+        .section-title .count { font-size: 0.8em; color: #a0aec0; font-weight: 400; }
+
+        .active-card {
+            display: flex; align-items: center; gap: 18px;
+            padding: 16px 24px; background: rgba(240,255,244,0.9);
+            border-radius: 12px; border: 1px solid #c6f6d5;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        .active-card .live-dot {
+            width: 10px; height: 10px; background: #22c55e;
+            border-radius: 50%; animation: pulse-dot 1.5s ease-out infinite;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.4); }
+            50% { box-shadow: 0 0 0 8px rgba(34,197,94,0); }
+        }
+
+        /* 自动刷新指示器 */
+        .auto-refresh-bar {
+            display: flex; align-items: center; gap: 8px; font-size: 0.8em; color: #a0aec0;
+            padding: 8px 0;
+        }
+        .auto-refresh-bar .countdown { font-weight: 600; color: #718096; }
+
+        @media (max-width: 640px) {
+            .patient-card { flex-direction: column; align-items: flex-start; }
+            .join-btn { width: 100%; text-align: center; }
+            .lobby-stats { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body>
+    <script src="/static/js/page_shell.js"></script>
+    <div class="main-container">
+        <div class="container lobby-container">
+            <!-- 头部 -->
+            <div class="lobby-header">
+                <div>
+                    <h1 class="lobby-title"><i class="fas fa-video" style="color:#4299e1;"></i> <span data-i18n="lobby.title">医生视频问诊大厅</span></h1>
+                    <p class="lobby-subtitle" data-i18n="lobby.subtitle">实时查看等待患者，一键接入视频问诊</p>
+                </div>
+                <div style="display:flex;gap:10px;align-items:center;">
+                    <span class="auto-refresh-bar">
+                        <i class="fas fa-sync-alt" id="refreshIcon"></i>
+                        <span data-i18n="lobby.autoRefresh">自动刷新</span>
+                        <span class="countdown" id="countdownDisplay">10s</span>
+                    </span>
+                    <button class="refresh-btn" onclick="loadRooms()" style="background:#4299e1;color:white;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;">
+                        <i class="fas fa-sync-alt"></i> <span data-i18n="lobby.refreshNow">立即刷新</span>
+                    </button>
+                    <a href="/" style="color:#718096;text-decoration:none;font-weight:500;"><i class="fas fa-home"></i> <span data-i18n="common.home">首页</span></a>
+                    <button onclick="I18N.toggle()" style="background:none;border:none;cursor:pointer;color:#718096;font-size:13px;"><i class="fas fa-globe"></i> <span data-i18n="common.switchLang">English</span></button>
+                </div>
+            </div>
+
+            <!-- 统计卡片 -->
+            <div class="lobby-stats">
+                <div class="lobby-stat-card">
+                    <div class="lobby-stat-icon" style="background:#fff5f5;color:#e53e3e;"><i class="fas fa-clock"></i></div>
+                    <div><div class="lobby-stat-num" id="statWaiting">-</div><div class="lobby-stat-label" data-i18n="lobby.waiting">等待中</div></div>
+                </div>
+                <div class="lobby-stat-card">
+                    <div class="lobby-stat-icon" style="background:#f0fff4;color:#22c55e;"><i class="fas fa-video"></i></div>
+                    <div><div class="lobby-stat-num" id="statActive">-</div><div class="lobby-stat-label" data-i18n="lobby.inCall">问诊中</div></div>
+                </div>
+                <div class="lobby-stat-card">
+                    <div class="lobby-stat-icon" style="background:#fffaf0;color:#ed8936;"><i class="fas fa-clock"></i></div>
+                    <div><div class="lobby-stat-num" id="statLongestWait">-</div><div class="lobby-stat-label" data-i18n="lobby.longestWait">最长等待</div></div>
+                </div>
+                <div class="lobby-stat-card">
+                    <div class="lobby-stat-icon" style="background:#ebf8ff;color:#4299e1;"><i class="fas fa-calendar-check"></i></div>
+                    <div><div class="lobby-stat-num" id="statToday">-</div><div class="lobby-stat-label" data-i18n="lobby.todayTotal">今日总计</div></div>
+                </div>
+            </div>
+
+            <!-- 等待中患者列表 -->
+            <div class="section-title">
+                <i class="fas fa-user-clock" style="color:#ed8936;"></i> <span data-i18n="lobby.waitingAccess">等待接入</span>
+                <span class="count" id="waitingCount">(0)</span>
+            </div>
+            <div class="patient-list" id="waitingList">
+                <div class="empty-state">
+                    <i class="fas fa-check-circle"></i>
+                    <h3 data-i18n="lobby.noWaiting">暂无等待患者</h3>
+                    <p data-i18n="lobby.autoRefresh">当有患者发起视频问诊时，将实时显示在此处</p>
+                </div>
+            </div>
+
+            <!-- 进行中的问诊 -->
+            <div class="section-title">
+                <i class="fas fa-video" style="color:#22c55e;"></i> <span data-i18n="lobby.inProgress">进行中</span>
+                <span class="count" id="activeCount">(0)</span>
+            </div>
+            <div class="patient-list" id="activeList">
+                <div class="empty-state" style="padding:30px 20px;">
+                    <i class="fas fa-info-circle" style="font-size:36px;"></i>
+                    <h3 style="font-size:1em;" data-i18n="lobby.noActive">暂无进行中的视频问诊</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/i18n.js"></script>
+    <script>
+        // ===================================================================
+        // 医生视频问诊大厅 - 实时面板
+        // ===================================================================
+
+        let roomsData = [];
+        let autoRefreshTimer = null;
+        let countdownValue = 10;
+        let countdownTimer = null;
+
+        // 格式化等待时间
+        function formatWaitTime(seconds) {
+            if (!seconds || seconds < 0) return '刚刚';
+            if (seconds < 60) return Math.floor(seconds) + '秒';
+            const m = Math.floor(seconds / 60);
+            if (m < 60) return m + '分钟';
+            const h = Math.floor(m / 60);
+            return h + '小时' + (m % 60) + '分钟';
+        }
+
+        function getWaitClass(seconds) {
+            if (!seconds || seconds < 120) return 'short';
+            if (seconds < 600) return 'medium';
+            return 'long';
+        }
+
+        // 获取当前用户信息
+        async function getCurrentUser() {
+            try {
+                const resp = await fetch('/api/me');
+                const data = await resp.json();
+                return data;
+            } catch (e) {
+                return { user_id: '', role: 'guest', name: '访客' };
+            }
+        }
+
+        // 加载并渲染房间列表
+        async function loadRooms() {
+            try {
+                const resp = await fetch('/api/video/rooms');
+                const data = await resp.json();
+                if (data.status !== 'success') throw new Error(data.message || '加载失败');
+
+                roomsData = data.rooms || [];
+                renderRooms(data.rooms || []);
+                updateStats(data.rooms || []);
+            } catch (e) {
+                console.error('加载视频房间列表失败:', e);
+            }
+        }
+
+        function updateStats(rooms) {
+            const waiting = rooms.filter(r => r.status === 'waiting');
+            const active = rooms.filter(r => r.status === 'active');
+
+            // 等待中的房间
+            document.getElementById('statWaiting').textContent = waiting.length;
+            document.getElementById('statActive').textContent = active.length;
+            document.getElementById('statToday').textContent = rooms.length;
+
+            // 最长等待时间
+            let maxWait = 0;
+            waiting.forEach(r => {
+                const sec = r.waiting_since_seconds || 0;
+                if (sec > maxWait) maxWait = sec;
+            });
+            document.getElementById('statLongestWait').textContent = formatWaitTime(maxWait);
+
+            document.getElementById('waitingCount').textContent = '(' + waiting.length + ')';
+            document.getElementById('activeCount').textContent = '(' + active.length + ')';
+        }
+
+        function renderRooms(rooms) {
+            const waiting = rooms.filter(r => r.status === 'waiting');
+            const active = rooms.filter(r => r.status === 'active');
+
+            renderWaitingList(waiting);
+            renderActiveList(active);
+        }
+
+        function renderWaitingList(waiting) {
+            const container = document.getElementById('waitingList');
+            if (waiting.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-check-circle"></i>
+                        <h3 data-i18n="lobby.noWaiting">暂无等待患者</h3>
+                        <p data-i18n="lobby.autoRefresh">当有患者发起视频问诊时，将实时显示在此处</p>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = waiting.map(r => {
+                const waitSec = r.waiting_since_seconds || 0;
+                const waitText = formatWaitTime(waitSec);
+                const waitClass = getWaitClass(waitSec);
+                const symptoms = (r.initial_symptoms && r.initial_symptoms.length > 0)
+                    ? r.initial_symptoms.map(s => `<span class="symptom-tag">${escapeHtml(s)}</span>`).join('')
+                    : '<span class="symptom-tag" style="background:#f7fafc;color:#a0aec0;" data-i18n="lobby.noSymptoms">未填写症状</span>';
+
+                const deptIcon = getDeptIcon(r.department);
+                const initial = (r.patient_name || '患者').charAt(0);
+
+                return `
+                <div class="patient-card ${waitSec > 600 ? 'urgent' : ''}">
+                    <div class="patient-avatar">${initial}</div>
+                    <div class="patient-info">
+                        <div class="patient-name">${escapeHtml(r.patient_name || '未知患者')}</div>
+                        <div class="patient-meta">
+                            <span><i class="${deptIcon}"></i> ${escapeHtml(r.department || '未指定科室')}</span>
+                            <span>
+                                <span class="waiting-badge ${waitClass}">
+                                    <i class="fas fa-hourglass-half"></i> 等待 ${waitText}
+                                </span>
+                            </span>
+                        </div>
+                        <div class="patient-symptoms">${symptoms}</div>
+                    </div>
+                    <button class="join-btn" onclick="joinRoom('${escapeHtml(r.room_id)}')">
+                        <i class="fas fa-video"></i> <span data-i18n="lobby.joinCall">接入问诊</span>
+                    </button>
+                </div>`;
+            }).join('');
+        }
+
+        function renderActiveList(active) {
+            const container = document.getElementById('activeList');
+            if (active.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state" style="padding:30px 20px;">
+                        <i class="fas fa-info-circle" style="font-size:36px;"></i>
+                        <h3 style="font-size:1em;">暂无进行中的视频问诊</h3>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = active.map(r => {
+                const initial = (r.patient_name || '患者').charAt(0);
+                const roomId = escapeHtml(r.room_id);
+                return `
+                <div class="active-card" id="card-${roomId}">
+                    <div class="live-dot"></div>
+                    <div class="patient-avatar" style="background:#f0fff4;color:#22c55e;">${initial}</div>
+                    <div class="patient-info" style="flex:1;">
+                        <div class="patient-name">${escapeHtml(r.patient_name || '未知患者')}</div>
+                        <div class="patient-meta">
+                            <span><i class="${getDeptIcon(r.department)}"></i> ${escapeHtml(r.department || '未指定科室')}</span>
+                            <span style="color:#22c55e;"><i class="fas fa-circle" style="font-size:6px;"></i> <span data-i18n="lobby.inCall">问诊中</span></span>
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-shrink:0;">
+                        <button class="join-btn" style="background:#718096;padding:10px 16px;font-size:0.85em;" onclick="joinRoom('${roomId}')">
+                            <i class="fas fa-sign-in-alt"></i> <span data-i18n="lobby.viewCall">查看</span>
+                        </button>
+                        <button class="join-btn" style="background:#e53e3e;padding:10px 16px;font-size:0.85em;" onclick="endRoomFromLobby('${roomId}')">
+                            <i class="fas fa-stop-circle"></i> <span data-i18n="lobby.endCall">结束</span>
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        // 从大厅结束进行中的问诊
+        async function endRoomFromLobby(roomId) {
+            if (!confirm('确定要结束该视频问诊吗？此操作将断开双方连接并生成医疗记录。')) return;
+
+            // 禁用按钮防止重复点击
+            const card = document.getElementById('card-' + roomId);
+            if (card) {
+                const btns = card.querySelectorAll('button');
+                btns.forEach(b => { b.disabled = true; b.style.opacity = '0.5'; });
+            }
+
+            try {
+                const resp = await fetch('/api/video/rooms/' + roomId + '/end', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ended_by: 'doctor' }),
+                });
+                const data = await resp.json();
+                if (data.status === 'success') {
+                    console.log('房间已结束:', roomId);
+                    // 立即刷新列表
+                    loadRooms();
+                } else {
+                    alert('结束失败: ' + (data.message || '未知错误'));
+                    if (card) {
+                        const btns = card.querySelectorAll('button');
+                        btns.forEach(b => { b.disabled = false; b.style.opacity = '1'; });
+                    }
+                }
+            } catch (e) {
+                console.error('结束房间失败:', e);
+                alert('结束失败: ' + e.message + '。请重试。');
+                if (card) {
+                    const btns = card.querySelectorAll('button');
+                    btns.forEach(b => { b.disabled = false; b.style.opacity = '1'; });
+                }
+            }
+        }
+
+        function getDeptIcon(dept) {
+            const map = {
+                '内科': 'fas fa-heartbeat', '外科': 'fas fa-procedures',
+                '儿科': 'fas fa-baby', '妇科': 'fas fa-female',
+                '皮肤科': 'fas fa-allergies', '神经科': 'fas fa-brain',
+                '心内科': 'fas fa-heart', '眼科': 'fas fa-eye'
+            };
+            return map[dept] || 'fas fa-stethoscope';
+        }
+
+        // 加入视频房间
+        async function joinRoom(roomId) {
+            const user = await getCurrentUser();
+            const doctorName = user.name || '医生';
+            const doctorId = user.user_id || '';
+
+            // 直接跳转视频问诊页面，由 Socket.IO 信令处理房间加入
+            const params = new URLSearchParams({
+                room_id: roomId,
+                role: 'doctor',
+                user_id: doctorId,
+                user_name: doctorName,
+            });
+            window.open('/video_room?' + params.toString(), '_blank');
+        }
+
+        function escapeHtml(unsafe) {
+            if (!unsafe) return '';
+            try {
+                return String(unsafe).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+            } catch (e) { return ''; }
+        }
+
+        // 自动刷新倒计时
+        function startCountdown() {
+            countdownValue = 10;
+            updateCountdown();
+            countdownTimer = setInterval(() => {
+                countdownValue--;
+                if (countdownValue <= 0) countdownValue = 10;
+                updateCountdown();
+            }, 1000);
+        }
+
+        function updateCountdown() {
+            const el = document.getElementById('countdownDisplay');
+            if (el) el.textContent = countdownValue + 's';
+
+            const icon = document.getElementById('refreshIcon');
+            if (icon) {
+                const progress = (10 - countdownValue) / 10;
+                icon.style.transform = 'rotate(' + (progress * 360) + 'deg)';
+                icon.style.transition = 'transform 0.3s linear';
+            }
+        }
+
+        // 启动自动刷新
+        function startAutoRefresh() {
+            loadRooms();
+            startCountdown();
+            autoRefreshTimer = setInterval(() => {
+                loadRooms();
+                countdownValue = 10;
+                updateCountdown();
+            }, 10000);
+        }
+
+        // 页面可见性变化时暂停/恢复刷新
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+                if (countdownTimer) clearInterval(countdownTimer);
+            } else {
+                loadRooms();
+                startAutoRefresh();
+            }
+        });
+
+        // 启动
+        startAutoRefresh();
+    </script>
+</body>
+</html>

@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="videoTitle">视频问诊 - 私人医生</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="/static/css/video.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/unified_theme.css">
+</head>
+<body>
+    <script src="/static/js/page_shell.js"></script>
+    <!-- 错误提示 Toast -->
+    <div class="error-toast hidden" id="errorToast">
+        <i class="fas fa-exclamation-circle"></i>
+        <span id="errorToastMsg"></span>
+        <button onclick="document.getElementById('errorToast').classList.add('hidden')"><i class="fas fa-times"></i></button>
+    </div>
+
+    <div class="video-main-container">
+        <!-- 顶部导航栏 -->
+        <div class="video-header">
+            <div class="video-header-left">
+                <a href="/" class="back-link" title="返回首页" data-i18n-title="common.backToHome"><i class="fas fa-arrow-left"></i> <span data-i18n="common.back">返回</span></a>
+                <h2 class="video-room-title"><i class="fas fa-video"></i> <span data-i18n="video.title">视频问诊</span></h2>
+                <span class="room-id-badge" id="roomIdBadge" data-i18n="video.roomId">房间: --</span>
+            </div>
+            <div class="video-header-right">
+                <span class="call-timer" id="callTimer">00:00</span>
+                <span class="connection-indicator" id="connectionIndicator" title="连接状态">
+                    <i class="fas fa-circle"></i>
+                </span>
+                <div class="nav-links" style="display:flex;gap:10px;align-items:center;">
+                    <a href="/doctor/lobby" class="nav-link" style="color:#22c55e;font-size:13px;"><i class="fas fa-user-md"></i> <span data-i18n="nav.doctorLobby">医生大厅</span></a>
+                    <a href="/patients" class="nav-link"><i class="fas fa-id-card"></i> 患者档案</a>
+                    <button onclick="I18N && I18N.toggle()" style="background:none;border:none;cursor:pointer;color:#718096;font-size:12px;"><i class="fas fa-globe"></i> <span data-i18n="common.switchLang">English</span></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 房间设置表单：视频问诊必须绑定已注册患者 -->
+        <div class="room-setup-overlay hidden" id="roomSetupOverlay">
+            <div class="room-setup-card">
+                <h2><i class="fas fa-video"></i> <span data-i18n="video.setupTitle">发起视频问诊</span></h2>
+                <p class="setup-desc">先选择已注册患者，再填写本次问诊信息。</p>
+                <div class="setup-form">
+                    <div class="setup-field">
+                        <label><i class="fas fa-user"></i> 指定患者</label>
+                        <select id="setupPatient">
+                            <option value="">正在加载患者档案...</option>
+                        </select>
+                        <small id="setupPatientHint">没有档案？请先前往患者中心注册。</small>
+                    </div>
+                    <div class="setup-field">
+                        <label><i class="fas fa-hospital"></i> <span data-i18n="video.department">意向科室</span></label>
+                        <select id="setupDepartment">
+                            <option value="">请选择科室（可选）</option>
+                            <option value="内科">内科</option><option value="外科">外科</option>
+                            <option value="儿科">儿科</option><option value="妇科">妇科</option>
+                            <option value="皮肤科">皮肤科</option><option value="神经科">神经科</option>
+                            <option value="心内科">心内科</option><option value="眼科">眼科</option>
+                            <option value="急诊科">急诊科</option>
+                        </select>
+                    </div>
+                    <div class="setup-field">
+                        <label><i class="fas fa-notes-medical"></i> <span data-i18n="video.symptoms">主要症状</span> <span style="font-weight:400;color:#a0aec0;">（可选，用逗号分隔）</span></label>
+                        <input type="text" id="setupSymptoms" placeholder="例如：头痛、发热、咳嗽" maxlength="200">
+                    </div>
+                    <div class="setup-actions">
+                        <button class="setup-btn setup-btn-cancel" onclick="window.location.href='/'">
+                            <i class="fas fa-times"></i> <span data-i18n="common.cancel">取消</span>
+                        </button>
+                        <button class="setup-btn setup-btn-start" id="setupStartBtn" onclick="startVideoCall()">
+                            <i class="fas fa-video"></i> <span data-i18n="video.startCall">开始视频问诊</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主视频区域 -->
+        <div class="video-main-area">
+            <!-- 远程视频（全屏背景） -->
+            <div class="video-remote-container" id="remoteVideoContainer">
+                <video id="remoteVideo" autoplay playsinline class="video-remote"></video>
+                <!-- 等待医生提示 -->
+                <div class="waiting-overlay" id="waitingOverlay">
+                    <div class="waiting-content">
+                        <div class="waiting-pulse">
+                            <i class="fas fa-user-md"></i>
+                        </div>
+                        <h3 data-i18n="video.waitingDoctor">正在等待医生接入...</h3>
+                        <p data-i18n="video.keepNetwork">请保持网络畅通，医生将很快为您服务</p>
+                        <div class="waiting-info">
+                            <span id="waitingDepartment"></span>
+                            <span id="waitingTime">等待中...</span>
+                        </div>
+                        <button class="cancel-waiting-btn" id="cancelWaitingBtn" data-i18n-title="video.cancelWaiting">
+                            <i class="fas fa-times-circle"></i> <span data-i18n="video.cancelWaiting">取消等待</span>
+                        </button>
+                    </div>
+                </div>
+                <!-- 远端画面标签 -->
+                <div class="video-label remote-label" id="remoteLabel" data-i18n="video.doctor">医生</div>
+            </div>
+
+            <!-- 本地视频（画中画） -->
+            <div class="video-local-container" id="localVideoContainer">
+                <video id="localVideo" autoplay playsinline muted class="video-local"></video>
+                <div class="video-label local-label" data-i18n="video.me">我</div>
+            </div>
+
+            <!-- 转录字幕覆盖层 -->
+            <div class="transcription-overlay" id="transcriptionOverlay">
+                <div class="transcription-content" id="transcriptionContent"></div>
+            </div>
+        </div>
+
+        <!-- 底部控制栏 -->
+        <div class="video-controls" id="videoControls">
+            <div class="controls-left">
+                <button class="ctrl-btn" id="micBtn" data-i18n-title="video.mic">
+                    <i class="fas fa-microphone"></i>
+                </button>
+                <button class="ctrl-btn" id="cameraBtn" data-i18n-title="video.camera">
+                    <i class="fas fa-video"></i>
+                </button>
+                <button class="ctrl-btn" id="screenShareBtn" data-i18n-title="video.screenShare">
+                    <i class="fas fa-desktop"></i>
+                </button>
+            </div>
+            <div class="controls-center">
+                <button class="ctrl-btn end-call-btn" id="endCallBtn" data-i18n-title="video.endCall">
+                    <i class="fas fa-phone-slash"></i>
+                </button>
+            </div>
+            <div class="controls-right">
+                <button class="ctrl-btn" id="chatToggleBtn" data-i18n-title="video.chat">
+                    <i class="fas fa-comments"></i>
+                </button>
+                <button class="ctrl-btn" id="aiPanelToggleBtn" data-i18n-title="video.aiAssistant">
+                    <i class="fas fa-robot"></i>
+                </button>
+                <button class="ctrl-btn" id="settingsBtn" data-i18n-title="video.settings">
+                    <i class="fas fa-cog"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧面板容器 -->
+    <!-- AI 建议面板 -->
+    <div class="side-panel ai-suggestion-panel hidden" id="aiSuggestionPanel">
+        <div class="panel-header">
+            <h3><i class="fas fa-robot"></i> <span data-i18n="video.aiAssistant">AI 智能助手</span></h3>
+            <button class="panel-close-btn" id="aiPanelCloseBtn"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="panel-body" id="aiSuggestionContent">
+            <p class="panel-placeholder">AI 助手将在问诊过程中实时分析对话，提供诊断建议和用药参考...</p>
+        </div>
+    </div>
+
+    <!-- 文字聊天面板 -->
+    <div class="side-panel chat-panel hidden" id="chatPanel">
+        <div class="panel-header">
+            <h3><i class="fas fa-comments"></i> <span data-i18n="video.chat">文字聊天</span></h3>
+            <button class="panel-close-btn" id="chatPanelCloseBtn"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="panel-body">
+            <div class="chat-messages" id="chatMessages">
+                <p class="panel-placeholder">您可以在视频通话的同时发送文字消息...</p>
+            </div>
+            <div class="chat-input-area">
+                <textarea id="chatInput" data-i18n-placeholder="video.typeMessage" placeholder="输入聊天消息..." rows="2" class="auto-resize-textarea"></textarea>
+                <button id="chatSendBtn" data-i18n-title="video.sendMessage"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 设置面板 -->
+    <div class="side-panel settings-panel hidden" id="settingsPanel">
+        <div class="panel-header">
+            <h3><i class="fas fa-cog"></i> <span data-i18n="video.settings">视频设置</span></h3>
+            <button class="panel-close-btn" id="settingsCloseBtn"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="panel-body">
+            <div class="setting-group">
+                <label data-i18n="video.camera">摄像头</label>
+                <select id="cameraSelect"></select>
+            </div>
+            <div class="setting-group">
+                <label data-i18n="video.mic">麦克风</label>
+                <select id="micSelect"></select>
+            </div>
+            <div class="setting-group">
+                <label>扬声器</label>
+                <select id="speakerSelect"></select>
+            </div>
+        </div>
+    </div>
+
+    <!-- 问诊结束 - 医疗记录预览 -->
+    <div class="medical-record-overlay hidden" id="medicalRecordOverlay">
+        <div class="medical-record-preview">
+            <div class="record-header">
+                <h2><i class="fas fa-file-medical-alt"></i> <span data-i18n="video.medicalRecord">视频问诊医疗记录</span></h2>
+                <button class="record-close-btn" id="recordCloseBtn"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="record-body" id="recordBody">
+                <div class="diag-disclaimer">
+                    <i class="fas fa-spinner fa-spin"></i> AI 正在生成医疗记录...
+                </div>
+            </div>
+            <div class="record-footer">
+                <button class="btn btn-secondary" id="recordEditBtn"><i class="fas fa-edit"></i> 编辑</button>
+                <button class="btn btn-primary" id="recordSaveBtn"><i class="fas fa-save"></i> <span data-i18n="common.save">保存并结束</span></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Socket.IO 客户端 -->
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+    <script src="/static/js/i18n.js"></script>
+    <script src="/static/js/video_consultation.js"></script>
+</body>
+</html>

@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>服务记录 - 私人医生</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/unified_theme.css">
+    <script src="/static/js/i18n.js"></script>
+    <style>
+        .logs-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .logs-list {
+            margin-bottom: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            background-color: #f9f9f9;
+        }
+        
+        .logs-list table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        .logs-list th, .logs-list td {
+            padding: 8px 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .logs-list th {
+            background-color: #f2f2f2;
+        }
+        
+        .logs-list tr:hover {
+            background-color: #f5f5f5;
+        }
+        
+        .log-viewer {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            background-color: #fff;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        
+        .back-link {
+            margin-bottom: 20px;
+            display: block;
+        }
+        
+        .log-detail {
+            padding: 10px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+        }
+        
+        .log-timestamp {
+            flex: 0 0 100px;
+            color: #666;
+            font-family: monospace;
+        }
+        
+        .log-content {
+            flex: 1;
+        }
+        
+        /* Agent-specific colors */
+        .receptionist {
+            color: #4a86e8;
+        }
+        
+        .doctor {
+            color: #6aa84f;
+        }
+        
+        .pharmacist {
+            color: #a64d79;
+        }
+        
+        .system, .Orchestrator {
+            color: #999999;
+        }
+        
+        .user, .User {
+            color: #e69138;
+        }
+        
+        .error {
+            color: #cc0000;
+        }
+        
+        .view-btn {
+            background-color: #4a86e8;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        
+        .view-btn:hover {
+            background-color: #3a76d8;
+        }
+    </style>
+</head>
+<body>
+    <script src="/static/js/page_shell.js"></script>
+    <div class="logs-container">
+        <h1><span data-i18n="logs.title">交互日志</span></h1>
+        <div style="display:flex;gap:15px;align-items:center;flex-wrap:wrap;">
+            <a href="/" class="back-link"><i class="fas fa-arrow-left"></i> <span data-i18n="common.backToConsultation">返回问诊</span></a>
+            <button onclick="I18N.toggle()" style="background:none;border:none;cursor:pointer;color:#718096;font-size:13px;"><i class="fas fa-globe"></i> <span data-i18n="common.switchLang">English</span></button>
+        </div>
+
+        <div class="logs-list">
+            <h2 data-i18n="logs.availableLogs">可用日志列表</h2>
+            <p data-i18n="logs.selectSession">选择一个会话ID查看详细交互日志：</p>
+            <table id="logsTable">
+                <thead>
+                    <tr>
+                        <th data-i18n="logs.sessionId">会话ID</th>
+                        <th data-i18n="logs.modifiedTime">修改时间</th>
+                        <th data-i18n="logs.fileSize">大小</th>
+                        <th data-i18n="logs.action">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- 日志列表将在这里动态添加 -->
+                    <tr>
+                        <td colspan="4" data-i18n="common.loading">加载日志列表中...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="log-viewer" id="logViewer">
+            <h2 id="logViewerTitle" data-i18n="logs.logDetail">交互日志详情</h2>
+            <div id="logContent">
+                <p><i data-i18n="logs.selectSession">选择一个会话ID查看详细交互日志</i></p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // ---- 防抖 & 请求去重 ----
+            let _pendingDetailRequest = null;      // 当前正在进行的请求 consultationId
+            let _detailDebounceTimer = null;       // 防抖定时器
+            let _activeDetailFetchController = null; // AbortController 用于取消进行中的请求
+
+            // 获取日志文件列表
+            fetchLogsList();
+
+            // 获取日志列表函数
+            async function fetchLogsList() {
+                try {
+                    const response = await fetch('/api/interaction_logs');
+                    const data = await response.json();
+
+                    if (data.status === 'success') {
+                        renderLogsList(data.logs);
+                    } else {
+                        showError(I18N.t('logs.loadError') + ': ' + (data.message || I18N.t('common.unknown')));
+                    }
+                } catch (error) {
+                    showError(I18N.t('logs.loadError') + ': ' + error.message);
+                }
+            }
+
+            // 渲染日志列表（使用事件委托，避免重复绑定）
+            function renderLogsList(logs) {
+                const tableBody = document.querySelector('#logsTable tbody');
+
+                if (!logs || logs.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="4">' + I18N.t('logs.emptyLog') + '</td></tr>';
+                    return;
+                }
+
+                let html = '';
+                logs.forEach(log => {
+                    const date = new Date(log.modified_time);
+                    const formattedDate = `${date.toLocaleDateString()} ${date.toLocaleTimeString()}`;
+                    const sizeKB = Math.round(log.size / 1024 * 100) / 100;
+
+                    html += `<tr>
+                        <td>${log.consultation_id}</td>
+                        <td>${formattedDate}</td>
+                        <td>${sizeKB} KB</td>
+                        <td><button class="view-btn" data-id="${log.consultation_id}">${I18N.t('logs.view')}</button></td>
+                    </tr>`;
+                });
+
+                tableBody.innerHTML = html;
+                // ★ 事件委托: 在 tbody 上统一监听，避免重复绑定和内存泄漏
+                //    委托已在 DOMContentLoaded 中一次性绑定（见下方）
+            }
+
+            // ★ 事件委托: 统一处理所有 view-btn 点击（只绑定一次）
+            document.querySelector('#logsTable tbody').addEventListener('click', (e) => {
+                const btn = e.target.closest('.view-btn');
+                if (!btn) return;
+                const consultationId = btn.getAttribute('data-id');
+                if (consultationId) fetchLogDetailsDebounced(consultationId);
+            });
+
+            // ★ 带防抖的日志详情获取（防止快速重复点击）
+            function fetchLogDetailsDebounced(consultationId) {
+                // 如果正在请求同一个 consultationId，忽略
+                if (_pendingDetailRequest === consultationId) {
+                    console.debug('logs: 跳过重复请求', consultationId);
+                    return;
+                }
+
+                // 清除之前的防抖定时器
+                if (_detailDebounceTimer) clearTimeout(_detailDebounceTimer);
+
+                // 取消之前进行中的请求（如果是不同的 consultationId）
+                if (_activeDetailFetchController && _pendingDetailRequest !== consultationId) {
+                    _activeDetailFetchController.abort();
+                }
+
+                // 300ms 防抖
+                _detailDebounceTimer = setTimeout(() => {
+                    _detailDebounceTimer = null;
+                    fetchLogDetails(consultationId);
+                }, 300);
+            }
+
+            // 获取日志详情函数
+            async function fetchLogDetails(consultationId) {
+                // 取消之前的请求
+                if (_activeDetailFetchController) {
+                    _activeDetailFetchController.abort();
+                }
+                _activeDetailFetchController = new AbortController();
+                _pendingDetailRequest = consultationId;
+
+                try {
+                    document.getElementById('logViewerTitle').textContent = I18N.t('logs.logDetail') + ': ' + consultationId;
+                    document.getElementById('logContent').innerHTML = '<p><i>' + I18N.t('common.loading') + '</i></p>';
+
+                    const response = await fetch(`/api/interaction_logs/${consultationId}`, {
+                        signal: _activeDetailFetchController.signal
+                    });
+                    const data = await response.json();
+
+                    if (data.status === 'success') {
+                        renderLogDetails(data.logs);
+                    } else {
+                        showError(I18N.t('logs.detailError') + ': ' + (data.message || I18N.t('common.unknown')));
+                    }
+                } catch (error) {
+                    // 忽略被取消的请求
+                    if (error.name === 'AbortError') {
+                        console.debug('logs: 请求已取消', consultationId);
+                        return;
+                    }
+                    showError(I18N.t('logs.detailError') + ': ' + error.message);
+                } finally {
+                    if (_pendingDetailRequest === consultationId) {
+                        _pendingDetailRequest = null;
+                    }
+                    if (_activeDetailFetchController && _activeDetailFetchController.signal.aborted === false) {
+                        _activeDetailFetchController = null;
+                    }
+                }
+            }
+
+            // 渲染日志详情
+            function renderLogDetails(logs) {
+                const logContent = document.getElementById('logContent');
+
+                if (!logs || logs.length === 0) {
+                    logContent.innerHTML = '<p><i>' + I18N.t('logs.emptyFile') + '</i></p>';
+                    return;
+                }
+
+                let html = '';
+                logs.forEach(log => {
+                    const sourceClass = log.source.toLowerCase();
+                    const targetClass = log.target.toLowerCase();
+
+                    let content = '';
+                    if (log.human_readable) {
+                        content = `<span class="${sourceClass}">${log.human_readable}</span>`;
+                    } else {
+                        content = `
+                            <span class="${sourceClass}">${log.source}</span> →
+                            <span class="${targetClass}">${log.target}</span>:
+                            ${log.action}
+                        `;
+                    }
+
+                    // 添加详情
+                    let details = '';
+                    if (log.details) {
+                        if (log.details.status_description) {
+                            details = `<br><small>(${log.details.status_description})</small>`;
+                        } else if (log.details.message_snippet) {
+                            details = `<br><small>"${log.details.message_snippet}"</small>`;
+                        } else if (log.details.error) {
+                            details = '<br><small class="error">' + I18N.t('common.error') + ': ' + log.details.error + '</small>';
+                        }
+                    }
+
+                    html += `<div class="log-detail">
+                        <div class="log-timestamp">${log.timestamp}</div>
+                        <div class="log-content">${content}${details}</div>
+                    </div>`;
+                });
+
+                logContent.innerHTML = html;
+
+                // 滚动到底部
+                const logViewer = document.getElementById('logViewer');
+                logViewer.scrollTop = logViewer.scrollHeight;
+            }
+
+            // 显示错误函数
+            function showError(message) {
+                const logContent = document.getElementById('logContent');
+                logContent.innerHTML = `<p class="error"><i class="fas fa-exclamation-circle"></i> ${message}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>

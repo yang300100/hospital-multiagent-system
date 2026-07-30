@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#123d38">
+    <title data-i18n="chat.title">私人医生 · 个人健康陪伴中心</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+</head>
+<body class="personal-doctor-home">
+    <div class="app-shell">
+        <header class="topbar">
+            <a class="brand" href="/" aria-label="私人医生首页">
+                <span class="brand-mark"><i class="fas fa-heartbeat"></i></span>
+                <span>
+                    <strong>私人医生系统</strong>
+                    <small>Personal Health Companion</small>
+                </span>
+            </a>
+            <nav class="primary-nav" aria-label="主要功能">
+                <a href="/" class="active"><i class="fas fa-comment-medical"></i><span>健康咨询</span></a>
+                <a href="/patients"><i class="fas fa-user-injured"></i><span>患者中心</span></a>
+                <a href="/body_monitor"><i class="fas fa-wave-square"></i><span>健康监测</span></a>
+                <a href="/rehab_assessment"><i class="fas fa-walking"></i><span>康复管理</span></a>
+                <a href="/doctor/lobby"><i class="fas fa-user-md"></i><span>医生大厅</span></a>
+                <a href="/patient_materials"><i class="fas fa-file-medical-alt"></i><span>健康资料</span></a>
+            </nav>
+            <div class="topbar-actions">
+                <span class="privacy-pill"><i class="fas fa-shield-alt"></i> 隐私保护</span>
+                <button class="language-button" onclick="I18N.toggle()" aria-label="切换语言">
+                    <i class="fas fa-globe"></i><span data-i18n="common.switchLang">English</span>
+                </button>
+            </div>
+        </header>
+
+        <main class="home-layout">
+            <aside class="health-sidebar">
+                <section class="welcome-card">
+                    <div class="welcome-icon"><i class="fas fa-user-md"></i></div>
+                    <span class="eyebrow">全天候健康陪伴</span>
+                    <h1>今天感觉怎么样？</h1>
+                    <p>描述症状或健康困扰，私人医生会结合持续健康记录，为你梳理下一步。</p>
+                    <div class="service-status"><span></span> 健康服务在线</div>
+                </section>
+
+                <section class="quick-section">
+                    <div class="section-heading">
+                        <span>快捷服务</span>
+                        <small>常用</small>
+                    </div>
+                    <div class="quick-grid">
+                        <a href="/patients" class="quick-card accent-red">
+                            <i class="fas fa-user-plus"></i><span>注册患者</span><small>主动创建档案</small>
+                        </a>
+                        <button type="button" class="quick-card accent-gold report-action" data-report="comprehensive">
+                            <i class="fas fa-file-medical"></i><span>生成综合报告</span><small>汇总全部资料</small>
+                        </button>
+                        <button type="button" class="quick-card accent-blue report-action" data-report="periodic">
+                            <i class="fas fa-calendar-alt"></i><span>生成周期评定</span><small>评估近期趋势</small>
+                        </button>
+                        <a href="/patient_materials" class="quick-card accent-green">
+                            <i class="fas fa-folder-open"></i><span>健康资料</span><small>查看生成结果</small>
+                        </a>
+                    </div>
+                </section>
+
+                <section class="care-note">
+                    <i class="fas fa-lock"></i>
+                    <div><strong>你的健康信息，仅为照护服务</strong><span>系统会持续记录问诊上下文，帮助提供连贯建议。</span></div>
+                </section>
+            </aside>
+
+            <section class="consultation-workspace">
+                <div class="workspace-header">
+                    <div>
+                        <span class="eyebrow">健康咨询</span>
+                        <h2>与私人医生对话</h2>
+                        <p>可以从一个症状、一份报告，或最近的身体变化开始。</p>
+                    </div>
+                    <div class="doctor-presence">
+                        <span class="doctor-avatar"><i class="fas fa-user-md"></i></span>
+                        <div><strong>私人医生团队</strong><small><span></span> 在线</small></div>
+                    </div>
+                </div>
+
+                <div class="patient-context-bar">
+                    <label for="activePatientSelect"><i class="fas fa-user-injured"></i> 当前患者</label>
+                    <select id="activePatientSelect">
+                        <option value="">请先选择患者</option>
+                    </select>
+                    <a href="/patients"><i class="fas fa-user-plus"></i> 注册新患者</a>
+                    <span id="patientContextHint">选择患者后才能开始健康咨询</span>
+                </div>
+
+                <div class="suggestion-row" aria-label="咨询建议">
+                    <button type="button" data-prompt="我最近有些不舒服，想梳理一下症状。"><i class="fas fa-thermometer-half"></i> 症状咨询</button>
+                    <button type="button" data-prompt="请帮我解读最近的检查报告。"><i class="fas fa-file-medical-alt"></i> 报告解读</button>
+                    <button type="button" data-prompt="我想了解目前用药的注意事项。"><i class="fas fa-pills"></i> 用药咨询</button>
+                    <button type="button" data-prompt="请根据我的情况给一些日常健康建议。"><i class="fas fa-leaf"></i> 健康建议</button>
+                </div>
+
+                <div class="consultation-dialog" id="consultationDialog">
+                    <div class="dialog-content" id="dialogContent">
+                        <div class="empty-conversation">
+                            <span><i class="fas fa-comment-medical"></i></span>
+                            <h3>从这里开始一次安心的健康沟通</h3>
+                            <p>你的描述越具体，建议就越有针对性。紧急不适请立即联系急救服务。</p>
+                        </div>
+                    </div>
+                    <div class="dialog-input" id="dialogInput">
+                        <textarea id="patientResponse" placeholder="描述你的症状、持续时间和身体感受…" class="auto-resize-textarea" rows="1" data-min-rows="1" data-i18n-placeholder="chat.placeholder"></textarea>
+                        <button id="voiceInputBtn" class="voice-action" title="语音输入" data-i18n-title="chat.voiceInput"><i class="fas fa-microphone"></i></button>
+                        <button id="submitResponse" class="send-action" title="发送"><i class="fas fa-paper-plane"></i></button>
+                    </div>
+                    <div class="input-footnote"><i class="fas fa-info-circle"></i> 健康建议不能替代线下诊断；如有胸痛、呼吸困难等紧急情况，请立即就医。</div>
+                </div>
+
+                <div class="diagnosis-result hidden" id="diagnosisResult">
+                    <div class="result-content"></div>
+                </div>
+            </section>
+
+            <aside class="insight-sidebar">
+                <section class="insight-card">
+                    <div class="section-heading"><span>健康旅程</span><a href="/patients">查看档案</a></div>
+                    <div class="journey-list">
+                        <div><i class="fas fa-comments"></i><span><strong>连续问诊</strong><small>保留沟通上下文</small></span></div>
+                        <div><i class="fas fa-prescription-bottle-alt"></i><span><strong>用药管理</strong><small>记录处方和提醒</small></span></div>
+                        <div><i class="fas fa-chart-line"></i><span><strong>趋势观察</strong><small>理解健康变化</small></span></div>
+                    </div>
+                </section>
+
+                <section class="insight-card log-container">
+                    <div class="section-heading"><span>本次服务进度</span><a href="/logs">历史</a></div>
+                    <div class="interaction-log-area" id="interactionLog">
+                        <p class="log-empty"><i class="fas fa-check-circle"></i> 服务准备完成，等待你的描述。</p>
+                    </div>
+                </section>
+
+                <section class="more-services">
+                    <div class="section-heading"><span>更多服务</span></div>
+                    <a href="/rehab_assessment"><i class="fas fa-walking"></i><span>康复评估</span><i class="fas fa-chevron-right"></i></a>
+                    <a href="/patient_materials"><i class="fas fa-file-medical-alt"></i><span>健康资料</span><i class="fas fa-chevron-right"></i></a>
+                    <a href="/doctor/lobby"><i class="fas fa-headset"></i><span>医生大厅</span><i class="fas fa-chevron-right"></i></a>
+                </section>
+            </aside>
+        </main>
+    </div>
+
+    <div id="reminderPanel" class="reminder-panel hidden">
+        <div class="reminder-head">
+            <h4><i class="fas fa-pills"></i> <span data-i18n="reminder.title">用药提醒</span></h4>
+            <button onclick="document.getElementById('reminderPanel').classList.add('hidden')" aria-label="关闭提醒"><i class="fas fa-times"></i></button>
+        </div>
+        <div id="reminderContent"><p data-i18n="reminder.noReminders">暂无用药提醒...</p></div>
+    </div>
+    <button id="reminderToggle" class="reminder-toggle" aria-label="查看用药提醒"><i class="fas fa-pills"></i></button>
+
+    <script src="/static/js/i18n.js"></script>
+    <script src="/static/js/app.js"></script>
+    <script>
+        document.querySelectorAll('[data-prompt]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const input = document.getElementById('patientResponse');
+                input.value = button.dataset.prompt;
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.focus();
+            });
+        });
+    </script>
+</body>
+</html>
